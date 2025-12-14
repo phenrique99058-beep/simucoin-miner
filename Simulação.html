@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>SimuCoin Miner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ff0000">
+
+<!-- ===== ADS (PLACEHOLDER) ===== -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+
+<style>
+:root{--r:#ff0000;--b:#000}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font-family:Arial}
+.screen{display:none;min-height:100vh;padding:22px;text-align:center}
+.active{display:block}
+h1{color:var(--r);margin:10px 0}
+p{opacity:.9}
+.btn{width:100%;padding:14px;margin:8px 0;border:none;border-radius:10px;
+     background:var(--r);color:#000;font-size:16px}
+.btn.alt{background:#111;color:#fff;border:1px solid var(--r)}
+.info{margin:6px 0;font-size:17px}
+.card{background:#0b0b0b;border:1px solid #200;border-radius:12px;padding:12px;margin:10px 0}
+.ad{margin:10px 0}
+.small{font-size:12px;opacity:.7}
+.row{display:flex;gap:8px}
+.row .btn{flex:1}
+.fade{animation:fade .4s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+canvas{background:#050505;border-radius:8px}
+.toggle{display:flex;align-items:center;justify-content:space-between}
+</style>
+</head>
+
+<body>
+
+<!-- ===== TELA INICIAL ===== -->
+<div id="start" class="screen active fade">
+  <h1>SIMUCOIN</h1>
+  <p>Simulador de Mineração</p>
+  <div class="card small">⚠️ Este é um <b>jogo/simulador</b>. Não minera criptomoedas reais.</div>
+
+  <div class="ad">
+    <ins class="adsbygoogle" style="display:block"
+      data-ad-client="ca-pub-SEU_ID"
+      data-ad-slot="SEU_SLOT"
+      data-ad-format="auto"></ins>
+  </div>
+
+  <button class="btn" onclick="enter()">INICIAR</button>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app" class="screen fade">
+  <h1>MINERADOR</h1>
+
+  <div class="card">
+    <div class="info" id="hashrate">Hashrate: 10 H/s</div>
+    <div class="info" id="balance">Saldo: 0.00000 SIM</div>
+    <div class="info" id="level">Nível: 1</div>
+    <div class="info" id="energy">Energia: 100%</div>
+  </div>
+
+  <div class="row">
+    <button class="btn" onclick="toggle()">MINERAR</button>
+    <button class="btn alt" onclick="upgrade()">UPGRADE</button>
+  </div>
+
+  <div class="row">
+    <button class="btn alt" onclick="reward()">GANHAR ENERGIA</button>
+    <button class="btn alt" onclick="notify()">NOTIFICAÇÃO</button>
+  </div>
+
+  <div class="card">
+    <canvas id="chart" width="300" height="120"></canvas>
+    <div class="small">Ganhos (últimos minutos)</div>
+  </div>
+
+  <div class="card toggle">
+    <span>🔊 Sons</span>
+    <input type="checkbox" id="sound">
+  </div>
+
+  <div class="card toggle">
+    <span>🌙 Economia (menos bateria)</span>
+    <input type="checkbox" id="eco">
+  </div>
+
+  <div class="ad">
+    <ins class="adsbygoogle" style="display:block"
+      data-ad-client="ca-pub-SEU_ID"
+      data-ad-slot="SEU_SLOT"
+      data-ad-format="auto"></ins>
+  </div>
+
+  <div class="small">Instale como app pelo menu do navegador.</div>
+</div>
+
+<script>
+/* ===== ADS INIT ===== */
+(adsbygoogle = window.adsbygoogle || []).push({});
+(adsbygoogle = window.adsbygoogle || []).push({});
+
+/* ===== STATE ===== */
+let mining=false;
+let hashrate=+localStorage.hashrate||10;
+let balance=+localStorage.balance||0;
+let level=+localStorage.level||1;
+let energy=+localStorage.energy||100;
+let eco=localStorage.eco==="1";
+let sound=localStorage.sound==="1";
+let history=JSON.parse(localStorage.history||"[]");
+
+/* ===== AUDIO ===== */
+const beep=()=>{ if(!sound) return;
+  const a=new AudioContext(); const o=a.createOscillator();
+  o.connect(a.destination); o.frequency.value=880; o.start(); setTimeout(()=>{o.stop();a.close()},80);
+}
+
+/* ===== UI ===== */
+const $=id=>document.getElementById(id);
+function enter(){ $("start").classList.remove("active"); $("app").classList.add("active"); draw(); }
+function save(){
+  localStorage.hashrate=hashrate; localStorage.balance=balance;
+  localStorage.level=level; localStorage.energy=energy;
+  localStorage.eco=eco?"1":"0"; localStorage.sound=sound?"1":"0";
+  localStorage.history=JSON.stringify(history.slice(-60));
+}
+function update(){
+  $("hashrate").innerText=`Hashrate: ${hashrate} H/s`;
+  $("balance").innerText=`Saldo: ${balance.toFixed(5)} SIM`;
+  $("level").innerText=`Nível: ${level}`;
+  $("energy").innerText=`Energia: ${energy}%`;
+}
+
+/* ===== GAME ===== */
+function toggle(){
+  mining=!mining; beep();
+  if(mining) loop();
+}
+function loop(){
+  if(!mining||energy<=0) return;
+  balance+=hashrate*0.00002;
+  energy-= eco?0.5:1;
+  history.push(balance);
+  save(); update(); draw();
+  setTimeout(loop, eco?2000:1000);
+}
+function upgrade(){
+  const cost=level*0.1;
+  if(balance>=cost){
+    balance-=cost; level++; hashrate+=10; beep();
+    save(); update();
+  } else alert("Saldo insuficiente");
+}
+function reward(){
+  energy=100; alert("Energia recarregada!"); save(); update();
+}
+
+/* ===== GRAPH ===== */
+function draw(){
+  const c=$("chart"),x=c.getContext("2d");
+  x.clearRect(0,0,c.width,c.height);
+  x.strokeStyle="#ff0000"; x.beginPath();
+  history.slice(-30).forEach((v,i)=>{
+    const px=i*(c.width/30);
+    const py=c.height-(v%1)*c.height;
+    i?x.lineTo(px,py):x.moveTo(px,py);
+  }); x.stroke();
+}
+
+/* ===== NOTIFICATIONS ===== */
+function notify(){
+  if(!("Notification"in window)) return alert("Sem suporte");
+  Notification.requestPermission().then(p=>{
+    if(p==="granted") new Notification("SimuCoin",{body:"Volte para minerar!"});
+  });
+}
+
+/* ===== TOGGLES ===== */
+$("eco").checked=eco; $("sound").checked=sound;
+$("eco").onchange=e=>{eco=e.target.checked; save();}
+$("sound").onchange=e=>{sound=e.target.checked; save();}
+
+/* ===== PWA: MANIFEST + SW (EMBUTIDOS) ===== */
+const manifest={
+  name:"SimuCoin Miner",short_name:"SimuCoin",
+  start_url:".",display:"standalone",
+  background_color:"#000",theme_color:"#ff0000",
+  icons:[{src:"data:image/png;base64,iVBORw0KGgo=",sizes:"192x192",type:"image/png"}]
+};
+const murl=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/json"}));
+const l=document.createElement("link"); l.rel="manifest"; l.href=murl; document.head.appendChild(l);
+
+if("serviceWorker"in navigator){
+  const sw=`
+  self.addEventListener('install',e=>self.skipWaiting());
+  self.addEventListener('fetch',e=>{});
+  `;
+  navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:"text/javascript"})));
+}
+
+/* INIT */
+update(); draw();
+</script>
+</body>
+</html>
